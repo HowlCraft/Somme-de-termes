@@ -53,7 +53,11 @@ button{font:inherit;color:inherit;cursor:pointer;border-radius:5px;background:va
 sub .trou,sup .trou{min-width:34px;height:32px;font-size:.9rem}
 .trou.neg::before{content:"("}.trou.neg::after{content:")"}
 .trou.sel{background:var(--overlay);border-style:solid}
-.z{min-width:32px;min-height:34px;padding:0 6px;border:1px dashed var(--muted)}
+.z{min-width:36px;min-height:40px;padding:2px 8px;border:1px dashed var(--muted)}
+/* l'exposant reste à l'intérieur du bouton, assez grand pour être touché */
+.z *{pointer-events:none}
+.z .pw{align-items:flex-end}
+.z .pw>sup{margin:0 0 .75em 2px;font-size:.85em}
 .choix{display:block;width:100%;margin:8px 0;padding:10px;border:2px solid var(--line)}
 .trou.ok,.choix.ok,.z.ok{border:2px solid var(--pine);color:var(--pine)}
 .trou.ko,.choix.ko,.z.ko{border:2px solid var(--love);color:var(--love)}
