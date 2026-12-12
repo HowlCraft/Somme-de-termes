@@ -426,12 +426,15 @@ function remplirFormule(){
 }
 
 /* ========== Mode « Trouver l’erreur » ========== */
-/* Types d'erreur : 'forme' (mauvaise suite), 'melange' (u0 × n × r),
-   'somme' (mauvaise formule de somme), 'signe' (+ à la place de − ou l'inverse). */
+/* Types d'erreur : 'forme' (mauvaise suite), 'melange' (u0 × n × r), 'somme' (mauvaise formule de somme),
+   'signe' (+ / −), 'premier' (mauvais premier terme), 'nb' (nombre de termes), 'exposant' (suite géométrique),
+   'u0' (u0 à la place du premier terme de la somme), 'indices' (indices à la place des termes). */
+const TYPES_ERREURS = ['forme', 'melange', 'somme', 'signe', 'premier', 'nb', 'exposant', 'u0', 'indices'];
+
 function trouverErreur(){
-  if(!sacErreurs.length) sacErreurs = melange(['forme', 'melange', 'somme', 'signe']);
+  if(!sacErreurs.length) sacErreurs = melange([...TYPES_ERREURS]);
   const type = sacErreurs.pop();
-  const ar = Math.random() < .5;
+  const ar = type !== 'exposant' && Math.random() < .5;
   const r = ar ? pick([3,4,5,7]) : pick([2,3,1.5,1.1]);
   const a = ar ? pick([6,7,8,9,11]) : pick([2,4,5,10]);
   const p = alea(1, 3), fin = p + alea(4, 6), nb = fin - p + 1;
@@ -442,30 +445,42 @@ function trouverErreur(){
   const signe = type === 'signe';
   const toutSomme = type === 'somme';
   const explicitFaux = type === 'forme' || type === 'melange';
-  // Les valeurs suivent la formule écrite : aucune erreur de calcul.
+  const rangPremier = type === 'premier' ? p + pick([-1, 1]) : p;    // terme calculé en premier
+  const decalage = type === 'exposant' ? pick([-1, 1]) : 0;          // erreur sur l'exposant
+
+  // Les valeurs suivent ce qui est écrit : aucune erreur de calcul.
   const valeur = n => type === 'melange' ? a * n * r : formeAr ? a + n * r : a * r ** n;
   const ecrit = n => type === 'melange' ? `${a} × ${n} × ${f(r)}`
     : formeAr ? `${a} + ${n} × ${f(r)}` : `${a} × ${puissance(f(r), n)}`;
   const zone = (t, faux) => `<button class="z" data-e="${faux ? 1 : 0}">${t}</button>`;
   const egal = v => Math.abs(v * 1e4 - Math.round(v * 1e4)) < 1e-6 ? '=' : '≈';
-  const calcul = n => ligne(`${U(n)} = ${zone(ecrit(n), explicitFaux)} ${egal(valeur(n))} ${f(valeur(n))}`);
-  const signeZone = (correct, inverse, faux) => zone(faux ? inverse : correct, faux || toutSomme);
+  const calcul = (rang, exposant, indiceFaux, faux) =>
+    ligne(`${zone(U(rang), indiceFaux)} = ${zone(ecrit(exposant), faux)} ${egal(valeur(exposant))} ${f(valeur(exposant))}`);
 
-  const premier = valeur(p), dernier = valeur(fin);
-  const z = t => zone(t, toutSomme);
+  // Ce qui est reporté dans la formule de la somme
+  const premier = type === 'u0' ? a : type === 'indices' ? p : valeur(rangPremier + decalage);
+  const dernier = type === 'indices' ? fin : valeur(fin);
+  const nbEcrit = type === 'nb' ? nb - 1 : nb;
+  const premierFaux = ['premier', 'exposant', 'u0', 'indices'].includes(type);
+  const z = (t, faux) => zone(t, faux || toutSomme);
+  const signeZone = (correct, inverse, faux) => z(faux ? inverse : correct, faux);
+
   let somme, S;
   if(sommeAr){
-    S = nb * (premier + (signe ? -dernier : dernier)) / 2;
-    somme = `${z(nb)}${z('×')}${frac(`(${z(f(premier))}${signeZone('+', '−', signe)}${z(f(dernier))})`, z('2'))}`;
+    S = nbEcrit * (premier + (signe ? -dernier : dernier)) / 2;
+    somme = `${z(nbEcrit, type === 'nb')}${z('×')}${frac(
+      `(${z(f(premier), premierFaux)}${signeZone('+', '−', signe)}${z(f(dernier), type === 'indices')})`, z('2'))}`;
   }else{
     const fauxHaut = signe && Math.random() < .5, fauxBas = signe && !fauxHaut;
-    S = premier * (fauxHaut ? 1 + r ** nb : 1 - r ** nb) / (fauxBas ? 1 + r : 1 - r);
-    somme = `${z(f(premier))}${z('×')}${frac(
-      `(${z('1')}${signeZone('−', '+', fauxHaut)}${z(puissance(f(r), nb))})`,
+    S = premier * (fauxHaut ? 1 + r ** nbEcrit : 1 - r ** nbEcrit) / (fauxBas ? 1 + r : 1 - r);
+    somme = `${z(f(premier), premierFaux)}${z('×')}${frac(
+      `(${z('1')}${signeZone('−', '+', fauxHaut)}${z(puissance(f(r), nbEcrit), type === 'nb')})`,
       `(${z('1')}${signeZone('−', '+', fauxBas)}${z(f(r))})`)}`;
   }
   ecran('Trouve l’erreur !', `<p>Touche l’endroit faux. Il n’y a <b>aucune erreur de calcul</b>.</p><div class="etapes">
-    ${ligne(`${U(N)} = ${zone(ecrit(N), explicitFaux)}`)}${calcul(p)}${sommeAr ? calcul(fin) : ''}
+    ${ligne(`${U(N)} = ${zone(ecrit(N), explicitFaux)}`)}
+    ${calcul(rangPremier, rangPremier + decalage, type === 'premier', explicitFaux || type === 'premier' || type === 'exposant')}
+    ${sommeAr ? calcul(fin, fin, false, explicitFaux) : ''}
     ${ligne(`<i>S</i> = ${somme}`)}${ligne(`<i>S</i> ${egal(S)} ${f(S, 2)}`)}</div>`);
 
   const bonneForme = ar ? 'u0 + n × r' : 'u0 × q puissance n';
@@ -473,7 +488,12 @@ function trouverErreur(){
     forme: `La suite est ${ar ? 'arithmétique' : 'géométrique'} : on écrit ${bonneForme}.`,
     melange: `Formule mélangée : il fallait ${bonneForme}.`,
     somme: `Mauvaise formule de somme pour une suite ${ar ? 'arithmétique' : 'géométrique'}.`,
-    signe: sommeAr ? 'On additionne le premier et le dernier terme.' : 'La formule contient 1 − q puissance n et 1 − q.'
+    signe: sommeAr ? 'On additionne le premier et le dernier terme.' : 'La formule contient 1 − q puissance n et 1 − q.',
+    premier: `La somme commence à ${N} = ${p} : son premier terme est ${U(p)}.`,
+    nb: `Compte bien les termes de ${N} = ${p} à ${N} = ${fin}.`,
+    exposant: `Pour calculer ${U(p)}, l’exposant est ${p}.`,
+    u0: `La somme commence à ${U(p)}, pas à ${U(0)}.`,
+    indices: 'Dans la formule, on met les termes de la suite, pas leurs indices.'
   }[type];
 
   const zones = tous('.z');
